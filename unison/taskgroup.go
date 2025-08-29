@@ -32,7 +32,7 @@ type Group interface {
 	// Go method returns an error if the task can not be started. The error
 	// returned by the task itself is not supposed to be returned, as the error is
 	// assumed to be generated asynchronously.
-	Go(fn func(context.Context) error) error
+	Go(fn func(context.Context) error, name string) error
 }
 
 // Canceler interface, that can be used to pass along some shutdown signal to
@@ -56,7 +56,7 @@ func ClosedGroup(reportedError error) Group {
 	return &closedGroup{err: reportedError}
 }
 
-func (c closedGroup) Go(_ func(context.Context) error) error {
+func (c closedGroup) Go(_ func(context.Context) error, _ string) error {
 	return c.err
 }
 
@@ -150,7 +150,7 @@ func TaskGroupWithCancel(canceler Canceler) *TaskGroup {
 // Errors returned by the function are collected and finally returned on Stop.
 // If the group was stopped before calling Go, then Go will return the
 // ErrGroupClosed error.
-func (t *TaskGroup) Go(fn func(context.Context) error) error {
+func (t *TaskGroup) Go(fn func(context.Context) error, name string) error {
 	t.init(context.Background())
 
 	if err := t.wg.Add(1); err != nil {
@@ -159,8 +159,12 @@ func (t *TaskGroup) Go(fn func(context.Context) error) error {
 
 	go func() {
 		defer t.wg.Done()
+		// fmt.Println("$$$$$$$$$$$$$$$$$$$$ Starting ", name)
+		// defer fmt.Println("$$$$$$$$$$$$$$$$$$$$ Task Done", name)
 
+		fmt.Println("$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$ tg closed? ", t.closer.Err(), name)
 		for t.closer.Err() == nil {
+			fmt.Println("$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$$ Calling fn ", name)
 			err := fn(t.closer)
 			action, err := t.OnQuit(err)
 
